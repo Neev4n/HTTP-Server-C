@@ -113,7 +113,7 @@ int main()
 	}
 
 	// loop through each header
-	while (p && !(p[0] == "\r" && p[1] == "\n"))
+	while (p && !(p[0] == '\r' && p[1] == '\n'))
 	{
 
 		char *colon = strchr(p, ':');  // find colon seperating key value pair
@@ -131,7 +131,7 @@ int main()
 		memcpy(key, p, key_len); // copy raw bytes of key from p to key
 		key[key_len] = '\0';
 
-		memccpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
+		memcpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
 		value[val_len] = '\0';
 
 		p = end + 2;
