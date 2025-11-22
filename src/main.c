@@ -89,7 +89,7 @@ int main()
 		char *start = path + 6;
 		strcpy(msg, start);
 
-		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", sizeof(msg), msg);
+		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", strlen(msg), msg);
 	}
 
 	// send response to client
