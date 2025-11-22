@@ -75,16 +75,28 @@ int main()
 	char response[4096];
 	sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
 
+	char msg[1024];
+
 	// path is empty -> valid
 	if (strcmp(path, "/") == 0)
 	{
 		sprintf(response, "HTTP/1.1 200 OK\r\n\r\n");
 	}
 
+	// path contains /echo/{str} -> change response accordingly
+	else if (strncmp(path, "/echo/", 6) == 0)
+	{
+		char *start = path + 6;
+		strcpy(msg, start);
+
+		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", sizeof(msg), msg);
+	}
+
 	// send response to client
 	send(client_fd, response, strlen(response), 0);
 
 	close(client_fd);
+	close(server_fd);
 
 	return 0;
 }
