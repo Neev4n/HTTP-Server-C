@@ -10,6 +10,11 @@
 
 void *handle_client(void *arg)
 {
+	struct ClientArgs
+	{
+		int client_fd;
+		char directory[1024];
+	};
 
 	struct ClientArgs *args = arg;
 	int client_fd = args->client_fd;
@@ -207,8 +212,8 @@ int main(int argc, char *argv[])
 		// create struct to send through multiple arguments through pthread
 		struct ClientArgs
 		{
-			int client_fd,
-				char directory[1024]
+			int client_fd;
+			char directory[1024];
 		};
 
 		struct sockaddr_in client_addr;
