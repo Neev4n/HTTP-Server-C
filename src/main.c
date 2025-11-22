@@ -134,6 +134,11 @@ int main()
 		memcpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
 		value[val_len] = '\0';
 
+		if (strcmp(key, "User-Agent") == 0)
+		{
+			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", strlen(value), value);
+		}
+
 		p = end + 2;
 	}
 
