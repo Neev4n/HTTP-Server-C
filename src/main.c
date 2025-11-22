@@ -65,25 +65,26 @@ int main()
 
 	char request[2048];
 
-	char response[] = "HTTP/1.1 404 Not Found\r\n\r\n";
-
 	int n = recv(client_fd, request, sizeof(request) - 1, 0);
 	request[n] = '\0';
 
 	char method[10], path[1024], version[20];
 
-	scanf(request, "%s %s %s", method, path, version);
+	sscanf(request, "%s %s %s", method, path, version);
+
+	char response[4096];
+	sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
 
 	// path is empty -> valid
 	if (strcmp(path, "/") == 0)
 	{
-		char response[] = "HTTP/1.1 200 OK\r\n\r\n";
+		sprintf(response, "HTTP/1.1 200 OK\r\n\r\n");
 	}
 
 	// send response to client
 	send(client_fd, response, strlen(response), 0);
 
-	close(server_fd);
+	close(client_fd);
 
 	return 0;
 }
