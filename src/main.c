@@ -70,7 +70,27 @@ int main()
 
 	char method[10], path[1024], version[20];
 
-	sscanf(request, "%s %s %s", method, path, version);
+	char *p = request; // pointer to start of request
+
+	char *method_end = strchr(p, ' '); // get HTTP method end (e.g -> GET)
+	memcpy(method, p, method_end - p);
+	method[method_end - p] = '\0';
+
+	p = method_end + 1;
+
+	char *path_end = strchr(p, ' '); // get end of URL
+	memcpy(path, p, path_end - p);
+	path[path_end - p] = '\0';
+
+	p = path_end + 1;
+
+	char *version_end = strstr(p, "\r\n"); // get end of version
+	memcpy(version, p, version_end - p);
+	version[version_end - p] = '\0';
+
+	p = version_end + 2;
+
+	printf("Method: %s, Path: %s, Version: %s", method, path, version);
 
 	char response[4096];
 	sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
@@ -90,6 +110,31 @@ int main()
 		strcpy(msg, start);
 
 		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", strlen(msg), msg);
+	}
+
+	// loop through each header
+	while (p && !(p[0] == "\r" && p[1] == "\n"))
+	{
+
+		char *colon = strchr(p, ':');  // find colon seperating key value pair
+		char *end = strstr(p, "\r\n"); // find end of the string (ends in "\r\n")
+
+		// if neither exists then break out of loop
+		if (!colon || !end)
+			break;
+
+		int key_len = colon - p;		 // length of the key (from start of string to colon)
+		int val_len = end - (colon + 2); // length of value (from colon + 2 (skip ": ") to end of string)
+
+		char key[256], value[1024];
+
+		memcpy(key, p, key_len); // copy raw bytes of key from p to key
+		key[key_len] = '\0';
+
+		memccpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
+		value[val_len] = '\0';
+
+		p = end + 2;
 	}
 
 	// send response to client
