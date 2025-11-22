@@ -59,11 +59,32 @@ int main()
 	printf("Waiting for a client to connect...\n");
 	client_addr_len = sizeof(client_addr);
 
+	// accept incoming client
 	int client_fd = accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
 	printf("Client connected\n");
 
-	char response[] = "HTTP/1.1 200 OK\r\n\r\n";
+	char request[2048];
 
+	int n = recv(client_fd, request, sizeof(request) - 1, 0);
+	request[n] = '\0';
+
+	char method[10], path[1024], version[20];
+
+	scanf(request, "%s %s %s", method, path, version);
+
+	// path is empty -> valid
+	if (strcmp(path, "/") == 0)
+	{
+		char response[] = "HTTP/1.1 200 OK\r\n\r\n";
+
+		// path contains characters -> fail
+	}
+	else
+	{
+		char response[] = "HTTP/1.1 404 Not Found\r\n\r\n";
+	}
+
+	// send response to client
 	send(client_fd, response, strlen(response), 0);
 
 	close(server_fd);
