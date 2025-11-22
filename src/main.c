@@ -65,6 +65,8 @@ int main()
 
 	char request[2048];
 
+	char response[] = "HTTP/1.1 404 Not Found\r\n\r\n";
+
 	int n = recv(client_fd, request, sizeof(request) - 1, 0);
 	request[n] = '\0';
 
@@ -76,12 +78,6 @@ int main()
 	if (strcmp(path, "/") == 0)
 	{
 		char response[] = "HTTP/1.1 200 OK\r\n\r\n";
-
-		// path contains characters -> fail
-	}
-	else
-	{
-		char response[] = "HTTP/1.1 404 Not Found\r\n\r\n";
 	}
 
 	// send response to client
