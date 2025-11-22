@@ -10,7 +10,13 @@
 
 void *handle_client(void *arg)
 {
-	int client_fd = *(int *)arg;
+
+	struct ClientArgs *args = arg;
+	int client_fd = args->client_fd;
+	char directory[1024];
+
+	strcpy(directory, args->directory);
+
 	free(arg);
 	printf("Client connected\n");
 
@@ -47,6 +53,11 @@ void *handle_client(void *arg)
 	sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
 
 	char msg[1024];
+	char filedata[4096];
+	char content_type[256];
+	int bytes = 0;
+
+	strcpy(content_type, "text/plain");
 
 	// path is empty -> valid
 	if (strcmp(path, "/") == 0)
@@ -60,7 +71,31 @@ void *handle_client(void *arg)
 		char *start = path + 6;
 		strcpy(msg, start);
 
-		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", strlen(msg), msg);
+		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(msg), msg);
+	}
+
+	else if (strncmp(path, "/files/", 7) == 0)
+	{
+		char *filename = path + 7;
+		char fullpath[2048];
+
+		strcpy(content_type, "application/octet-stream");
+
+		sprintf(fullpath, "%s/%s", directory, filename);
+
+		FILE *fp = fopen(fullpath, "rb");
+		if (!fp)
+		{
+			sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
+			send(client_fd, response, strlen(response), 0);
+			close(client_fd);
+			return NULL;
+		}
+
+		bytes = fread(filedata, 1, sizeof(filedata), fp);
+		fclose(fp);
+
+		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n", content_type, bytes);
 	}
 
 	// loop through each header
@@ -87,7 +122,7 @@ void *handle_client(void *arg)
 
 		if (strcmp(key, "User-Agent") == 0)
 		{
-			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", strlen(value), value);
+			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(value), value);
 		}
 
 		p = end + 2;
@@ -95,14 +130,29 @@ void *handle_client(void *arg)
 
 	// send response to client
 	send(client_fd, response, strlen(response), 0);
-
+	if (bytes > 0)
+		send(client_fd, filedata, bytes, 0);
 	close(client_fd);
 
 	return NULL;
 }
 
-int main()
+int main(int argc, char *argv[])
 {
+
+	char directory[1024] = ".";
+
+	// parse flags
+	for (int i = 1; i < argc; i++)
+	{
+		if (strcmp(argv[i], "--directory") == 0 && i + 1 < argc)
+		{
+			strcpy(directory, argv[i + 1]);
+		}
+	}
+
+	printf("Directory used: %s\n", directory);
+
 	// Disable output buffering
 	setbuf(stdout, NULL);
 	setbuf(stderr, NULL);
@@ -154,17 +204,25 @@ int main()
 	while (1)
 	{
 
+		// create struct to send through multiple arguments through pthread
+		struct ClientArgs
+		{
+			int client_fd,
+				char directory[1024]
+		};
+
 		struct sockaddr_in client_addr;
 		client_addr_len = sizeof(client_addr);
 
 		// accept incoming client
 		int client_fd = accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
 
-		int *fd_copy = malloc(sizeof(int));
-		*fd_copy = client_fd;
+		struct ClientArgs *args = malloc(sizeof(struct ClientArgs));
+		args->client_fd = client_fd;
+		strcpy(args->directory, directory);
 
 		pthread_t thread;
-		pthread_create(&thread, NULL, handle_client, fd_copy);
+		pthread_create(&thread, NULL, handle_client, args);
 		pthread_detach(thread);
 	}
 
