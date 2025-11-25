@@ -151,33 +151,69 @@ void *handle_client(void *arg)
 		while (p && !(p[0] == '\r' && p[1] == '\n'))
 		{
 
-			char *content_type_start = strstr(p, "Content-Type");	  // find content-type tag
-			char *content_length_start = strstr(p, "Content-Length"); // find content-length tag
+			char *colon = strchr(p, ':');  // find colon seperating key value pair
+			char *end = strstr(p, "\r\n"); // find end of the string (ends in "\r\n")
 
 			// if neither exists then break out of loop
-			if (!content_type_start || !content_length_start)
+			if (!colon || !end)
 				break;
 
-			content_type_start += (strlen("Content-Type: "));				  // content type begins after "Content-Type: "
-			int content_type_len = content_length_start - content_type_start; // length of content type
+			int key_len = colon - p;		 // length of the key (from start of string to colon)
+			int val_len = end - (colon + 2); // length of value (from colon + 2 (skip ": ") to end of string)
 
-			memcpy(content_type, content_type_start, content_type_len); // copy content type
-			content_type[content_type_len] = '\0';
+			char key[256], value[1024];
 
-			char *content_length_end = strstr(content_length_start, "\r\n");
+			memcpy(key, p, key_len); // copy raw bytes of key from p to key
+			key[key_len] = '\0';
 
-			content_length_start += (strlen("Content-Length: "));
-			int content_length_len = content_length_end - content_length_start;
+			memcpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
+			value[val_len] = '\0';
 
-			content_length_start[content_length_len] = '\0';
-			content_length = strtol(content_length_start, NULL, 10);
+			if (strcmp(key, "Content-Type") == 0)
+			{
 
-			char *response_body_start = content_length_end + 4;
-			memcpy(filedata, response_body_start, content_length);
-			filedata[content_length] = '\0';
+				strcpy(content_type, value);
+			}
+			else if (strcmp(key, "Content-Length") == 0)
+			{
 
-			printf("content length: %d, content: %s", content_length, filedata);
+				content_length = strtol(value, NULL, 10);
+			}
+
+			p = end + 2;
+
+			// char *content_type_start = strstr(p, "Content-Type");	  // find content-type tag
+			// char *content_length_start = strstr(p, "Content-Length"); // find content-length tag
+
+			// // if neither exists then break out of loop
+			// if (!content_type_start || !content_length_start)
+			// 	break;
+
+			// content_type_start += (strlen("Content-Type: "));				  // content type begins after "Content-Type: "
+			// int content_type_len = content_length_start - content_type_start; // length of content type
+
+			// memcpy(content_type, content_type_start, content_type_len); // copy content type
+			// content_type[content_type_len] = '\0';
+
+			// char *content_length_end = strstr(content_length_start, "\r\n");
+
+			// content_length_start += (strlen("Content-Length: "));
+			// int content_length_len = content_length_end - content_length_start;
+
+			// content_length_start[content_length_len] = '\0';
+			// content_length = strtol(content_length_start, NULL, 10);
+
+			// char *response_body_start = content_length_end + 4;
+			// memcpy(filedata, response_body_start, content_length);
+			// filedata[content_length] = '\0';
+
+			// printf("content length: %d, content: %s", content_length, filedata);
 		}
+
+		p += 2;
+		memcpy(filedata, p, content_length);
+		filedata[content_length] = '\0';
+		printf("content length: %d, content: %s", content_length, filedata);
 
 		if (strncmp(path, "/files/", 7) == 0)
 		{
