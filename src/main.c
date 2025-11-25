@@ -64,79 +64,144 @@ void *handle_client(void *arg)
 
 	strcpy(content_type, "text/plain");
 
-	// path is empty -> valid
-	if (strcmp(path, "/") == 0)
+	if (strcmp(method, "GET") == 0)
 	{
-		sprintf(response, "HTTP/1.1 200 OK\r\n\r\n");
-	}
-
-	// path contains /echo/{str} -> change response accordingly
-	else if (strncmp(path, "/echo/", 6) == 0)
-	{
-		char *start = path + 6;
-		strcpy(msg, start);
-
-		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(msg), msg);
-	}
-
-	else if (strncmp(path, "/files/", 7) == 0)
-	{
-		char *filename = path + 7;
-		char fullpath[2048];
-
-		strcpy(content_type, "application/octet-stream");
-
-		sprintf(fullpath, "%s/%s", directory, filename);
-
-		FILE *fp = fopen(fullpath, "rb");
-		if (!fp)
+		// path is empty -> valid
+		if (strcmp(path, "/") == 0)
 		{
-			sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
-			send(client_fd, response, strlen(response), 0);
-			close(client_fd);
-			return NULL;
+			sprintf(response, "HTTP/1.1 200 OK\r\n\r\n");
 		}
 
-		bytes = fread(filedata, 1, sizeof(filedata), fp);
-		fclose(fp);
-
-		sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n", content_type, bytes);
-	}
-
-	// loop through each header
-	while (p && !(p[0] == '\r' && p[1] == '\n'))
-	{
-
-		char *colon = strchr(p, ':');  // find colon seperating key value pair
-		char *end = strstr(p, "\r\n"); // find end of the string (ends in "\r\n")
-
-		// if neither exists then break out of loop
-		if (!colon || !end)
-			break;
-
-		int key_len = colon - p;		 // length of the key (from start of string to colon)
-		int val_len = end - (colon + 2); // length of value (from colon + 2 (skip ": ") to end of string)
-
-		char key[256], value[1024];
-
-		memcpy(key, p, key_len); // copy raw bytes of key from p to key
-		key[key_len] = '\0';
-
-		memcpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
-		value[val_len] = '\0';
-
-		if (strcmp(key, "User-Agent") == 0)
+		// path contains /echo/{str} -> change response accordingly
+		else if (strncmp(path, "/echo/", 6) == 0)
 		{
-			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(value), value);
+			char *start = path + 6;
+			strcpy(msg, start);
+
+			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(msg), msg);
 		}
 
-		p = end + 2;
+		// path contains /files/{filename} -> save bytes and change response
+		else if (strncmp(path, "/files/", 7) == 0)
+		{
+			char *filename = path + 7;
+			char fullpath[2048];
+
+			strcpy(content_type, "application/octet-stream");
+
+			sprintf(fullpath, "%s/%s", directory, filename);
+
+			FILE *fp = fopen(fullpath, "rb");
+			if (!fp)
+			{
+				sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
+				send(client_fd, response, strlen(response), 0);
+				close(client_fd);
+				return NULL;
+			}
+
+			bytes = fread(filedata, 1, sizeof(filedata), fp);
+			fclose(fp);
+
+			sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n", content_type, bytes);
+		}
+
+		// loop through each header
+		while (p && !(p[0] == '\r' && p[1] == '\n'))
+		{
+
+			char *colon = strchr(p, ':');  // find colon seperating key value pair
+			char *end = strstr(p, "\r\n"); // find end of the string (ends in "\r\n")
+
+			// if neither exists then break out of loop
+			if (!colon || !end)
+				break;
+
+			int key_len = colon - p;		 // length of the key (from start of string to colon)
+			int val_len = end - (colon + 2); // length of value (from colon + 2 (skip ": ") to end of string)
+
+			char key[256], value[1024];
+
+			memcpy(key, p, key_len); // copy raw bytes of key from p to key
+			key[key_len] = '\0';
+
+			memcpy(value, colon + 2, val_len); // copy raw bytes of value from p to value
+			value[val_len] = '\0';
+
+			if (strcmp(key, "User-Agent") == 0)
+			{
+				sprintf(response, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", content_type, strlen(value), value);
+			}
+
+			p = end + 2;
+		}
+
+		// send response to client
+		send(client_fd, response, strlen(response), 0);
+		if (bytes > 0)
+			send(client_fd, filedata, bytes, 0);
 	}
 
-	// send response to client
-	send(client_fd, response, strlen(response), 0);
-	if (bytes > 0)
-		send(client_fd, filedata, bytes, 0);
+	else if (strcmp(method, "POST") == 0)
+	{
+
+		long content_length = 0;
+
+		// loop through each header
+		while (p && !(p[0] == '\r' && p[1] == '\n'))
+		{
+
+			char *content_type_start = strstr(p, "Content-Type");	  // find content-type tag
+			char *content_length_start = strstr(p, "Content-Length"); // find content-length tag
+
+			// if neither exists then break out of loop
+			if (!content_type_start || !content_length_start)
+				break;
+
+			content_type_start += (strlen("Content-Type: "));				  // content type begins after "Content-Type: "
+			int content_type_len = content_length_start - content_type_start; // length of content type
+
+			memcpy(content_type, content_type_start, content_type_len); // copy content type
+			content_type[content_type_len] = '\0';
+
+			char *content_length_end = strstr(content_length_start, "\r\n");
+
+			content_length_start += (strlen("Content-Length: "));
+			int content_length_len = content_length_end - content_length_start;
+
+			content_length_start[content_length_len] = '\0';
+			content_length = strtol(content_length_start, NULL, 10);
+
+			char *response_body_start = content_length_end + 4;
+			memcpy(filedata, response_body_start, content_length);
+			filedata[content_length] = '\0';
+		}
+
+		if (strncmp(path, "/files/", 7) == 0)
+		{
+			char *filename = path + 7;
+			char fullpath[2048];
+
+			sprintf(fullpath, "%s/%s", directory, filename);
+
+			FILE *fp = fopen(fullpath, "w");
+			if (!fp)
+			{
+				sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
+				send(client_fd, response, strlen(response), 0);
+				close(client_fd);
+				return NULL;
+			}
+
+			fprintf(fp, filedata);
+			fclose(fp);
+
+			sprintf(response, "HTTP/1.1 201 Created\r\n\r\n");
+		}
+
+		// send response to client
+		send(client_fd, response, strlen(response), 0);
+	}
 	close(client_fd);
 
 	return NULL;
