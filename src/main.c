@@ -175,6 +175,8 @@ void *handle_client(void *arg)
 			char *response_body_start = content_length_end + 4;
 			memcpy(filedata, response_body_start, content_length);
 			filedata[content_length] = '\0';
+
+			printf("content length: %d, content: %s", content_length, filedata);
 		}
 
 		if (strncmp(path, "/files/", 7) == 0)
