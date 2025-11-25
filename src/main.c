@@ -52,7 +52,7 @@ void *handle_client(void *arg)
 
 	p = version_end + 2;
 
-	printf("Method: %s, Path: %s, Version: %s", method, path, version);
+	// printf("Method: %s, Path: %s, Version: %s", method, path, version);
 
 	char response[4096];
 	sprintf(response, "HTTP/1.1 404 Not Found\r\n\r\n");
